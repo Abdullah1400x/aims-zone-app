@@ -16,16 +16,51 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-    <ProgressBar
-        android:id="@+id/progressBar"
-        style="?android:attr/progressBarStyleHorizontal"
+    <!-- Custom Full-Screen Loading Transition -->
+    <LinearLayout
+        android:id="@+id/loadingOverlay"
         android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_gravity="top"
-        android:max="100"
-        android:progressTint="#38BDF8"
-        android:visibility="gone" />
+        android:layout_height="match_parent"
+        android:background="#0F172A"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
 
+        <ImageView
+            android:id="@+id/loadingLogo"
+            android:layout_width="115dp"
+            android:layout_height="115dp"
+            android:contentDescription="AIM's Zone Logo"
+            android:src="@drawable/ic_launcher" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:letterSpacing="0.08"
+            android:text="AIM's ZONE"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            android:id="@+id/loadingSpinner"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginTop="24dp"
+            android:indeterminateTint="#D4AF37" />
+
+        <TextView
+            android:id="@+id/loadingPercentText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Loading 0%"
+            android:textColor="#94A3B8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- Offline Fallback Screen -->
     <LinearLayout
         android:id="@+id/offlineLayout"
         android:layout_width="match_parent"
@@ -58,7 +93,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:backgroundTint="#38BDF8"
+            android:backgroundTint="#D4AF37"
             android:text="Retry"
             android:textColor="#0F172A"
             android:textStyle="bold" />
