@@ -1,4 +1,4 @@
-name: Build AIM's Zone Trial APK
+name: Build AIM's Zone Signed Release APK
 
 on:
   push:
@@ -24,11 +24,20 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Decode Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/aimszone-release.jks
 
-      - name: Upload Trial APK
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/aimszone-release.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease
+
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AimsZone-Trial-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AimsZone-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
