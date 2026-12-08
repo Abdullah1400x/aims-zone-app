@@ -1,5 +1,9 @@
 package com.aim.games
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -11,8 +15,9 @@ import android.os.Bundle
 import android.view.View
 import android.webkit.*
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -24,11 +29,15 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
     private lateinit var swipeRefresh: SwipeRefreshLayout
+    private lateinit var loadingOverlay: LinearLayout
+    private lateinit var loadingLogo: ImageView
+    private lateinit var loadingPercentText: TextView
     private lateinit var offlineLayout: LinearLayout
     private lateinit var retryButton: Button
 
+    private var pulseAnimator: ObjectAnimator? = null
+    private var isInitialLoad = true
     private val portalUrl = "https://aimszone.web.app/Game/"
     private var backPressedTime: Long = 0
 
@@ -40,11 +49,14 @@ class MainActivity : AppCompatActivity() {
         enableImmersiveMode()
 
         webView = findViewById(R.id.webView)
-        progressBar = findViewById(R.id.progressBar)
         swipeRefresh = findViewById(R.id.swipeRefresh)
+        loadingOverlay = findViewById(R.id.loadingOverlay)
+        loadingLogo = findViewById(R.id.loadingLogo)
+        loadingPercentText = findViewById(R.id.loadingPercentText)
         offlineLayout = findViewById(R.id.offlineLayout)
         retryButton = findViewById(R.id.retryButton)
 
+        startLogoPulseAnimation()
         setupWebView()
         setupBackNavigation()
 
@@ -59,10 +71,42 @@ class MainActivity : AppCompatActivity() {
         }
 
         retryButton.setOnClickListener {
+            showLoadingTransition()
             loadPortal()
         }
 
         loadPortal()
+    }
+
+    private fun startLogoPulseAnimation() {
+        val scaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.06f)
+        val scaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.06f)
+        pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(loadingLogo, scaleX, scaleY).apply {
+            duration = 800
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            start()
+        }
+    }
+
+    private fun showLoadingTransition() {
+        loadingOverlay.alpha = 1f
+        loadingOverlay.visibility = View.VISIBLE
+        pulseAnimator?.start()
+    }
+
+    private fun hideLoadingTransition() {
+        if (loadingOverlay.visibility != View.VISIBLE) return
+        loadingOverlay.animate()
+            .alpha(0f)
+            .setDuration(400)
+            .setListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    loadingOverlay.visibility = View.GONE
+                    pulseAnimator?.cancel()
+                }
+            })
+            .start()
     }
 
     private fun enableImmersiveMode() {
@@ -93,12 +137,13 @@ class MainActivity : AppCompatActivity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress < 100) {
-                    progressBar.visibility = View.VISIBLE
-                    progressBar.progress = newProgress
-                } else {
-                    progressBar.visibility = View.GONE
+                loadingPercentText.text = "Loading $newProgress%"
+                if (newProgress >= 100) {
                     swipeRefresh.isRefreshing = false
+                    if (isInitialLoad) {
+                        isInitialLoad = false
+                        hideLoadingTransition()
+                    }
                 }
             }
         }
@@ -112,6 +157,10 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 swipeRefresh.isRefreshing = false
+                if (isInitialLoad) {
+                    isInitialLoad = false
+                    hideLoadingTransition()
+                }
             }
 
             override fun shouldOverrideUrlLoading(
@@ -119,14 +168,12 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest?
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
-                // Keep aimszone and embedded game providers inside the app
                 if (url.contains("aimszone.web.app") ||
                     url.contains("gamemonetize") ||
                     url.contains("gamedistribution")
                 ) {
                     return false
                 }
-                // Open external links (social media, etc.) in external browser
                 return try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     true
@@ -159,7 +206,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showOfflineScreen() {
         swipeRefresh.isRefreshing = false
-        progressBar.visibility = View.GONE
+        loadingOverlay.visibility = View.GONE
+        pulseAnimator?.cancel()
         offlineLayout.visibility = View.VISIBLE
     }
 
@@ -207,6 +255,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        pulseAnimator?.cancel()
         webView.destroy()
         super.onDestroy()
     }
