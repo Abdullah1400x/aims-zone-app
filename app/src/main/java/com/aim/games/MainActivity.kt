@@ -17,12 +17,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
-import android.webkit.*
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -56,6 +65,12 @@ class MainActivity : AppCompatActivity() {
     private var downloadId: Long = -1L
     private var downloadReceiver: BroadcastReceiver? = null
     private var isReceiverRegistered = false
+
+    private val progressHandler = Handler(Looper.getMainLooper())
+    private var progressRunnable: Runnable? = null
+    private var updateProgressBar: ProgressBar? = null
+    private var updateProgressText: TextView? = null
+    private var updateProgressContainer: LinearLayout? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -262,72 +277,80 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showForceUpdateDialog(message: String, apkUrl: String) {
-    val dialogView = layoutInflater.inflate(R.layout.dialog_force_update, null)
+        val dialogView = layoutInflater.inflate(R.layout.dialog_force_update, null)
 
-    val messageText = dialogView.findViewById<TextView>(R.id.updateMessageText)
-    val btnUpdateNow = dialogView.findViewById<Button>(R.id.btnUpdateNow)
-    val btnBrowserDownload = dialogView.findViewById<Button>(R.id.btnBrowserDownload)
-    val btnExitApp = dialogView.findViewById<TextView>(R.id.btnExitApp)
+        val messageText = dialogView.findViewById<TextView>(R.id.updateMessageText)
+        val btnUpdateNow = dialogView.findViewById<Button>(R.id.btnUpdateNow)
+        val btnBrowserDownload = dialogView.findViewById<Button>(R.id.btnBrowserDownload)
+        val btnExitApp = dialogView.findViewById<TextView>(R.id.btnExitApp)
 
-    messageText.text = message
+        updateProgressContainer = dialogView.findViewById(R.id.updateProgressContainer)
+        updateProgressBar = dialogView.findViewById(R.id.updateProgressBar)
+        updateProgressText = dialogView.findViewById(R.id.updateProgressText)
 
-    val dialog = AlertDialog.Builder(this)
-        .setView(dialogView)
-        .setCancelable(false)
-        .create()
+        messageText.text = message
 
-    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        val dialog = AlertDialog.Builder(this)
+            .setView(dialogView)
+            .setCancelable(false)
+            .create()
 
-    btnUpdateNow.setOnClickListener {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !packageManager.canRequestPackageInstalls()
-        ) {
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:$packageName")
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        btnUpdateNow.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !packageManager.canRequestPackageInstalls()
+            ) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
                 )
-            )
-            Toast.makeText(
-                this,
-                "Allow permission for AIM's Zone, then tap Update Now again",
-                Toast.LENGTH_LONG
-            ).show()
-        } else {
-            btnUpdateNow.isEnabled = false
-            btnBrowserDownload.isEnabled = false
-            btnUpdateNow.text = "Downloading..."
-            downloadAndInstallApk(apkUrl)
+                Toast.makeText(
+                    this,
+                    "Allow permission for AIM's Zone, then tap Update Now again",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                btnUpdateNow.isEnabled = false
+                btnBrowserDownload.isEnabled = false
+                btnUpdateNow.text = "Downloading..."
+                updateProgressContainer?.visibility = View.VISIBLE
+                updateProgressBar?.progress = 0
+                updateProgressText?.text = "Downloading... 0%"
+                downloadAndInstallApk(apkUrl)
+            }
         }
-    }
 
-    btnBrowserDownload.setOnClickListener {
-        openApkInBrowser(apkUrl)
-    }
+        btnBrowserDownload.setOnClickListener {
+            openApkInBrowser(apkUrl)
+        }
 
-    btnExitApp.setOnClickListener {
-        dialog.dismiss()
-        finishAffinity()
-    }
+        btnExitApp.setOnClickListener {
+            stopProgressTracking()
+            dialog.dismiss()
+            finishAffinity()
+        }
 
-    dialog.show()
-}
+        dialog.show()
+    }
 
     private fun openApkInBrowser(apkUrl: String) {
-    try {
-        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(browserIntent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "ব্রাউজার ওপেন করা যায়নি। লিংকটি কপি করে ব্রাউজারে দিন।",
+                Toast.LENGTH_LONG
+            ).show()
         }
-        startActivity(browserIntent)
-    } catch (e: Exception) {
-        Toast.makeText(
-            this,
-            "ব্রাউজার ওপেন করা যায়নি। লিংকটি কপি করে ব্রাউজারে দিন।",
-            Toast.LENGTH_LONG
-        ).show()
     }
-}
-    
+
     private fun downloadAndInstallApk(apkUrl: String) {
         val fileName = "AimsZone_Update.apk"
         val outFile = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
@@ -346,14 +369,17 @@ class MainActivity : AppCompatActivity() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
                 if (id == downloadId) {
+                    stopProgressTracking()
                     cleanupReceiver()
-                    if (outFile.exists()) {
+                    if (outFile.exists() && outFile.length() > 0) {
+                        updateProgressBar?.progress = 100
+                        updateProgressText?.text = "Download complete! Opening installer..."
                         installApkFile(outFile)
                     } else {
                         Toast.makeText(
                             this@MainActivity,
-                            "Update file not found. Try again.",
-                            Toast.LENGTH_SHORT
+                            "Update file incomplete or missing. Try Browser download.",
+                            Toast.LENGTH_LONG
                         ).show()
                     }
                 }
@@ -374,20 +400,78 @@ class MainActivity : AppCompatActivity() {
 
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         downloadId = dm.enqueue(request)
+        startProgressTracking(dm, downloadId)
+    }
+
+    private fun startProgressTracking(dm: DownloadManager, id: Long) {
+        stopProgressTracking()
+        progressRunnable = object : Runnable {
+            override fun run() {
+                val query = DownloadManager.Query().setFilterById(id)
+                dm.query(query)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val bytesIdx =
+                            cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                        val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                        val statusIdx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+
+                        if (bytesIdx != -1 && totalIdx != -1) {
+                            val bytesDownloaded = cursor.getLong(bytesIdx)
+                            val totalBytes = cursor.getLong(totalIdx)
+                            if (totalBytes > 0L) {
+                                val percent = ((bytesDownloaded * 100L) / totalBytes)
+                                    .toInt()
+                                    .coerceIn(0, 100)
+                                updateProgressBar?.progress = percent
+                                updateProgressText?.text = "Downloading... $percent%"
+                            }
+                        }
+
+                        if (statusIdx != -1) {
+                            val status = cursor.getInt(statusIdx)
+                            if (status == DownloadManager.STATUS_FAILED) {
+                                stopProgressTracking()
+                                updateProgressText?.text = "Download failed! Use Browser option."
+                                return
+                            }
+                        }
+                    }
+                }
+                progressHandler.postDelayed(this, 300L)
+            }
+        }
+        progressHandler.post(progressRunnable!!)
+    }
+
+    private fun stopProgressTracking() {
+        progressRunnable?.let { progressHandler.removeCallbacks(it) }
+        progressRunnable = null
     }
 
     private fun installApkFile(apkFile: File) {
-        val uri = FileProvider.getUriForFile(
-            this,
-            "$packageName.fileprovider",
-            apkFile
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            val authority = "$packageName.fileprovider"
+            val uri = FileProvider.getUriForFile(this, authority, apkFile)
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            grantUriPermission(
+                packageName,
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Install screen open করা যায়নি: ${e.localizedMessage ?: "Unknown error"}",
+                Toast.LENGTH_LONG
+            ).show()
         }
-        startActivity(intent)
     }
 
     private fun cleanupReceiver() {
@@ -462,6 +546,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopProgressTracking()
         cleanupReceiver()
         pulseAnimator?.cancel()
         webView.destroy()
