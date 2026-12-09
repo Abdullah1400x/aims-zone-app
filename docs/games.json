@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "games": [
+    {
+      "id": "ludo",
+      "title": "Traditional Ludo",
+      "tagline": "Classic dice race with friends",
+      "category": "Board",
+      "multiplayer": true,
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "emoji": "🎲",
+      "colors": ["#EF4444", "#F59E0B"],
+      "url": "/Game/",
+      "tab": "ludo",
+      "orientation": "portrait",
+      "featured": true,
+      "added": "2026-01-01"
+    },
+    {
+      "id": "tictactoe",
+      "title": "Neon Tic Tac Toe",
+      "tagline": "Online, vs computer or local",
+      "category": "Classic",
+      "multiplayer": true,
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "emoji": "⚡",
+      "colors": ["#7C3AED", "#06B6D4"],
+      "url": "/Game/",
+      "tab": "ttt",
+      "orientation": "portrait",
+      "featured": true,
+      "added": "2026-01-02"
+    }
+  ]
+}

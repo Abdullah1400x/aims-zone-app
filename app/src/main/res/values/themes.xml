@@ -7,4 +7,11 @@
         <item name="android:statusBarColor">#0F172A</item>
         <item name="android:navigationBarColor">#0F172A</item>
     </style>
+
+    <!-- Splash screen shown while the app starts -->
+    <style name="Theme.AimsZone.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0F172A</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.AimsZone</item>
+    </style>
 </resources>
