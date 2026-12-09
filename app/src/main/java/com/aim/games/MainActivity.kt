@@ -262,40 +262,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showForceUpdateDialog(message: String, apkUrl: String) {
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Update Required")
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton("Update Now", null)
-            .create()
+    val dialogView = layoutInflater.inflate(R.layout.dialog_force_update, null)
 
-        dialog.setOnShowListener {
-            val btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            btn.setOnClickListener {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    !packageManager.canRequestPackageInstalls()
-                ) {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:$packageName")
-                        )
-                    )
-                    Toast.makeText(
-                        this,
-                        "Allow permission for AIM's Zone, then tap Update Now again",
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    btn.isEnabled = false
-                    btn.text = "Downloading..."
-                    downloadAndInstallApk(apkUrl)
-                }
-            }
+    val messageText = dialogView.findViewById<TextView>(R.id.updateMessageText)
+    val btnUpdateNow = dialogView.findViewById<Button>(R.id.btnUpdateNow)
+    val btnBrowserDownload = dialogView.findViewById<Button>(R.id.btnBrowserDownload)
+    val btnExitApp = dialogView.findViewById<TextView>(R.id.btnExitApp)
+
+    messageText.text = message
+
+    val dialog = AlertDialog.Builder(this)
+        .setView(dialogView)
+        .setCancelable(false)
+        .create()
+
+    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+    btnUpdateNow.setOnClickListener {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                )
+            )
+            Toast.makeText(
+                this,
+                "Allow permission for AIM's Zone, then tap Update Now again",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            btnUpdateNow.isEnabled = false
+            btnBrowserDownload.isEnabled = false
+            btnUpdateNow.text = "Downloading..."
+            downloadAndInstallApk(apkUrl)
         }
-        dialog.show()
     }
 
+    btnBrowserDownload.setOnClickListener {
+        openApkInBrowser(apkUrl)
+    }
+
+    btnExitApp.setOnClickListener {
+        dialog.dismiss()
+        finishAffinity()
+    }
+
+    dialog.show()
+}
     private fun downloadAndInstallApk(apkUrl: String) {
         val fileName = "AimsZone_Update.apk"
         val outFile = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
