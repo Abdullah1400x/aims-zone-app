@@ -7,6 +7,7 @@ import android.animation.PropertyValuesHolder
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private var downloadId: Long = -1L
     private var downloadReceiver: BroadcastReceiver? = null
     private var isReceiverRegistered = false
+    private var isInstallTriggered = false
 
     private val progressHandler = Handler(Looper.getMainLooper())
     private var progressRunnable: Runnable? = null
@@ -352,6 +354,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadAndInstallApk(apkUrl: String) {
+        isInstallTriggered = false
         val fileName = "AimsZone_Update.apk"
         val outFile = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
         if (outFile.exists()) outFile.delete()
@@ -368,14 +371,16 @@ class MainActivity : AppCompatActivity() {
         downloadReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
-                if (id == downloadId) {
+                if (id == downloadId && !isInstallTriggered) {
+                    isInstallTriggered = true
                     stopProgressTracking()
                     cleanupReceiver()
-                    if (outFile.exists() && outFile.length() > 0) {
+                    if (outFile.exists() && outFile.length() > 0L) {
                         updateProgressBar?.progress = 100
                         updateProgressText?.text = "Download complete! Opening installer..."
                         installApkFile(outFile)
                     } else {
+                        updateProgressText?.text = "File not found. Try Browser option."
                         Toast.makeText(
                             this@MainActivity,
                             "Update file incomplete or missing. Try Browser download.",
@@ -400,10 +405,10 @@ class MainActivity : AppCompatActivity() {
 
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         downloadId = dm.enqueue(request)
-        startProgressTracking(dm, downloadId)
+        startProgressTracking(dm, downloadId, outFile)
     }
 
-    private fun startProgressTracking(dm: DownloadManager, id: Long) {
+    private fun startProgressTracking(dm: DownloadManager, id: Long, outFile: File) {
         stopProgressTracking()
         progressRunnable = object : Runnable {
             override fun run() {
@@ -429,8 +434,21 @@ class MainActivity : AppCompatActivity() {
 
                         if (statusIdx != -1) {
                             val status = cursor.getInt(statusIdx)
-                            if (status == DownloadManager.STATUS_FAILED) {
+                            if (status == DownloadManager.STATUS_SUCCESSFUL && !isInstallTriggered) {
+                                isInstallTriggered = true
                                 stopProgressTracking()
+                                cleanupReceiver()
+                                if (outFile.exists() && outFile.length() > 0L) {
+                                    updateProgressBar?.progress = 100
+                                    updateProgressText?.text = "Download complete! Opening installer..."
+                                    installApkFile(outFile)
+                                } else {
+                                    updateProgressText?.text = "File not found. Try Browser option."
+                                }
+                                return
+                            } else if (status == DownloadManager.STATUS_FAILED) {
+                                stopProgressTracking()
+                                cleanupReceiver()
                                 updateProgressText?.text = "Download failed! Use Browser option."
                                 return
                             }
@@ -455,6 +473,7 @@ class MainActivity : AppCompatActivity() {
 
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
+                clipData = ClipData.newRawUri("APK", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -466,6 +485,7 @@ class MainActivity : AppCompatActivity() {
             )
             startActivity(intent)
         } catch (e: Exception) {
+            updateProgressText?.text = "Install error: ${e.localizedMessage ?: "Failed"}"
             Toast.makeText(
                 this,
                 "Install screen open করা যায়নি: ${e.localizedMessage ?: "Unknown error"}",
