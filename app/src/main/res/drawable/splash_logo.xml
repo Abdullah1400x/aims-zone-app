@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android crops the splash icon to a 192dp circle inside a 288dp canvas.
+     The inset shrinks the logo so nothing gets cut off. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_launcher"
+    android:insetLeft="69dp"
+    android:insetTop="69dp"
+    android:insetRight="69dp"
+    android:insetBottom="69dp" />
