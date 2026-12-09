@@ -47,6 +47,35 @@
         android:textSize="14sp"
         android:textStyle="bold" />
 
+    <LinearLayout
+        android:id="@+id/updateProgressContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/updateProgressText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="Downloading... 0%"
+            android:textColor="#D4AF37"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            android:id="@+id/updateProgressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="8dp"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="#D4AF37" />
+    </LinearLayout>
+
     <Button
         android:id="@+id/btnBrowserDownload"
         android:layout_width="match_parent"
