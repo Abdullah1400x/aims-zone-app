@@ -312,6 +312,22 @@ class MainActivity : AppCompatActivity() {
 
     dialog.show()
 }
+
+    private fun openApkInBrowser(apkUrl: String) {
+    try {
+        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(browserIntent)
+    } catch (e: Exception) {
+        Toast.makeText(
+            this,
+            "ব্রাউজার ওপেন করা যায়নি। লিংকটি কপি করে ব্রাউজারে দিন।",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+    
     private fun downloadAndInstallApk(apkUrl: String) {
         val fileName = "AimsZone_Update.apk"
         val outFile = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
