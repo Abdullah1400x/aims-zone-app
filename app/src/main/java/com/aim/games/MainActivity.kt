@@ -5,13 +5,19 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import android.view.View
 import android.webkit.*
 import android.widget.Button
@@ -20,11 +26,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import org.json.JSONObject
+import java.io.File
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
@@ -39,7 +50,12 @@ class MainActivity : AppCompatActivity() {
     private var pulseAnimator: ObjectAnimator? = null
     private var isInitialLoad = true
     private val portalUrl = "https://aimszone.web.app/Game/"
+    private val versionJsonUrl = "https://aimszone.web.app/Game/version.json"
     private var backPressedTime: Long = 0
+
+    private var downloadId: Long = -1L
+    private var downloadReceiver: BroadcastReceiver? = null
+    private var isReceiverRegistered = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,10 +88,14 @@ class MainActivity : AppCompatActivity() {
 
         retryButton.setOnClickListener {
             showLoadingTransition()
-            loadPortal()
+            checkForForceUpdate {
+                loadPortal()
+            }
         }
 
-        loadPortal()
+        checkForForceUpdate {
+            loadPortal()
+        }
     }
 
     private fun startLogoPulseAnimation() {
@@ -194,6 +214,161 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun getCurrentVersionCode(): Int {
+        return try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode.toInt()
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode
+            }
+        } catch (e: Exception) {
+            1
+        }
+    }
+
+    private fun checkForForceUpdate(onNoUpdateNeeded: () -> Unit) {
+        if (!isNetworkAvailable()) {
+            onNoUpdateNeeded()
+            return
+        }
+
+        Thread {
+            try {
+                val jsonText = URL(versionJsonUrl).readText()
+                val obj = JSONObject(jsonText)
+                val latestCode = obj.optInt("latest_version_code", getCurrentVersionCode())
+                val forceUpdate = obj.optBoolean("force_update", true)
+                val apkUrl = obj.optString("apk_url", "")
+                val message = obj.optString(
+                    "message",
+                    "অ্যাপটির নতুন ভার্সন এসেছে। ব্যবহার চালিয়ে যেতে এখনই আপডেট করুন।"
+                )
+
+                runOnUiThread {
+                    if (latestCode > getCurrentVersionCode() && forceUpdate && apkUrl.isNotEmpty()) {
+                        loadingOverlay.visibility = View.GONE
+                        pulseAnimator?.cancel()
+                        showForceUpdateDialog(message, apkUrl)
+                    } else {
+                        onNoUpdateNeeded()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { onNoUpdateNeeded() }
+            }
+        }.start()
+    }
+
+    private fun showForceUpdateDialog(message: String, apkUrl: String) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Update Required")
+            .setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton("Update Now", null)
+            .create()
+
+        dialog.setOnShowListener {
+            val btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            btn.setOnClickListener {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !packageManager.canRequestPackageInstalls()
+                ) {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                    Toast.makeText(
+                        this,
+                        "Allow permission for AIM's Zone, then tap Update Now again",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    btn.isEnabled = false
+                    btn.text = "Downloading..."
+                    downloadAndInstallApk(apkUrl)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun downloadAndInstallApk(apkUrl: String) {
+        val fileName = "AimsZone_Update.apk"
+        val outFile = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+        if (outFile.exists()) outFile.delete()
+
+        val request = DownloadManager.Request(Uri.parse(apkUrl))
+            .setTitle("AIM's Zone Update")
+            .setDescription("Downloading latest version...")
+            .setDestinationUri(Uri.fromFile(outFile))
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(true)
+
+        cleanupReceiver()
+        downloadReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+                if (id == downloadId) {
+                    cleanupReceiver()
+                    if (outFile.exists()) {
+                        installApkFile(outFile)
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Update file not found. Try again.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(
+                downloadReceiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                Context.RECEIVER_NOT_EXPORTED
+            )
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(downloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
+        }
+        isReceiverRegistered = true
+
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        downloadId = dm.enqueue(request)
+    }
+
+    private fun installApkFile(apkFile: File) {
+        val uri = FileProvider.getUriForFile(
+            this,
+            "$packageName.fileprovider",
+            apkFile
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
+    private fun cleanupReceiver() {
+        if (isReceiverRegistered && downloadReceiver != null) {
+            try {
+                unregisterReceiver(downloadReceiver)
+            } catch (_: Exception) {
+            }
+            isReceiverRegistered = false
+            downloadReceiver = null
+        }
+    }
+
     private fun loadPortal() {
         if (isNetworkAvailable()) {
             offlineLayout.visibility = View.GONE
@@ -255,6 +430,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        cleanupReceiver()
         pulseAnimator?.cancel()
         webView.destroy()
         super.onDestroy()
