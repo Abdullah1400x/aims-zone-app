@@ -11,7 +11,7 @@
     <!-- Splash screen shown while the app starts -->
     <style name="Theme.AimsZone.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#0F172A</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_padded</item>
         <item name="postSplashScreenTheme">@style/Theme.AimsZone</item>
     </style>
 </resources>
