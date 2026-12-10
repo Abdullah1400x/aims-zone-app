@@ -1,6 +1,8 @@
 package com.aim.games
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -25,6 +27,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -307,6 +310,30 @@ class GameActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun playerName(): String = playerName
+
+        /** Opens the Android share sheet (used by "Invite Friends"). */
+        @JavascriptInterface
+        fun share(text: String) {
+            runOnUiThread {
+                try {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    startActivity(Intent.createChooser(send, "Invite friends"))
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun copy(text: String) {
+            runOnUiThread {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("AIM's Zone", text))
+                Toast.makeText(this@GameActivity, "কপি হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         @JavascriptInterface
         fun vibrate(ms: Int) {
