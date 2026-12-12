@@ -27,8 +27,16 @@ android {
         }
     }
 
+    val previewPortalUrl = (project.findProperty("AIMS_PREVIEW_URL") as String?)
+        ?.trimEnd('/')
+        ?: "https://aimszone--preview-redesign-bv75x3g7.web.app"
+
     buildTypes {
+        debug {
+            buildConfigField("String", "PORTAL_BASE_URL", "\"$previewPortalUrl\"")
+        }
         release {
+            buildConfigField("String", "PORTAL_BASE_URL", "\"https://aimszone.web.app\"")
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
@@ -49,6 +57,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {

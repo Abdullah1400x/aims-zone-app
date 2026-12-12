@@ -31,11 +31,13 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.aim.games.data.Game
 import com.aim.games.data.GameCatalog
+import com.aim.games.ui.GameLoadingBgView
 import org.json.JSONObject
 
 /**
@@ -51,20 +53,39 @@ class GameActivity : AppCompatActivity() {
         private const val EX_TAB = "tab"
         private const val EX_ORIENTATION = "orientation"
         private const val EX_PLAYER = "player"
+        private const val EX_GAME_ID = "game_id"
+        private const val EX_COLOR_START = "color_start"
+        private const val EX_COLOR_END = "color_end"
 
-        fun intent(context: Context, game: Game, playerName: String): Intent =
-            Intent(context, GameActivity::class.java).apply {
+        fun intent(
+            context: Context,
+            game: Game,
+            playerName: String,
+            roomCode: String? = null
+        ): Intent {
+            val baseUrl = GameCatalog.resolveUrl(game)
+            val cleanCode = roomCode?.trim()?.uppercase()?.takeIf { it.matches(Regex("^[A-Z0-9]{6}$")) }
+            val finalUrl = if (cleanCode != null && game.tab.isNullOrBlank()) {
+                Uri.parse(baseUrl).buildUpon().appendQueryParameter("room", cleanCode).build().toString()
+            } else {
+                baseUrl
+            }
+            return Intent(context, GameActivity::class.java).apply {
                 putExtra(EX_TITLE, game.title)
                 putExtra(EX_EMOJI, game.emoji)
-                putExtra(EX_URL, GameCatalog.resolveUrl(game))
+                putExtra(EX_URL, finalUrl)
                 putExtra(EX_TAB, game.tab)
                 putExtra(EX_ORIENTATION, game.orientation)
                 putExtra(EX_PLAYER, playerName)
+                putExtra(EX_GAME_ID, game.id)
+                putExtra(EX_COLOR_START, game.colorStart)
+                putExtra(EX_COLOR_END, game.colorEnd)
             }
+        }
     }
 
     private lateinit var webView: WebView
-    private lateinit var loadingOverlay: LinearLayout
+    private lateinit var loadingOverlay: View
     private lateinit var loadingPercent: TextView
     private lateinit var errorLayout: LinearLayout
 
@@ -93,11 +114,29 @@ class GameActivity : AppCompatActivity() {
         playerName = intent.getStringExtra(EX_PLAYER) ?: ""
 
         webView = findViewById(R.id.gameWebView)
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(0, 0, 0, ime.bottom)
+            val density = view.resources.displayMetrics.density.coerceAtLeast(1f)
+            val imeCssPx = kotlin.math.round(ime.bottom / density).toInt()
+            webView.post {
+                webView.evaluateJavascript(
+                    "document.documentElement.style.setProperty('--ime-h','${imeCssPx}px');window.dispatchEvent(new Event('aims-ime'));",
+                    null
+                )
+            }
+            insets
+        }
         loadingOverlay = findViewById(R.id.loadingOverlay)
         loadingPercent = findViewById(R.id.loadingPercent)
         errorLayout = findViewById(R.id.errorLayout)
         findViewById<TextView>(R.id.loadingTitle).text = intent.getStringExtra(EX_TITLE) ?: ""
         findViewById<TextView>(R.id.loadingEmoji).text = intent.getStringExtra(EX_EMOJI) ?: ""
+        findViewById<GameLoadingBgView>(R.id.loadingArtwork).setGame(
+            id = intent.getStringExtra(EX_GAME_ID) ?: "",
+            start = intent.getIntExtra(EX_COLOR_START, 0xFF3B82F6.toInt()),
+            end = intent.getIntExtra(EX_COLOR_END, 0xFF7C3AED.toInt())
+        )
 
         findViewById<Button>(R.id.retryButton).setOnClickListener { retry() }
         findViewById<Button>(R.id.closeButton).setOnClickListener { finish() }
@@ -132,7 +171,11 @@ class GameActivity : AppCompatActivity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                loadingPercent.text = "Loading $newProgress%"
+                loadingPercent.text = when {
+                    newProgress < 45 -> "Loading game…"
+                    newProgress < 90 -> "Connecting to arena…"
+                    else -> "Almost ready…"
+                }
             }
         }
 
@@ -158,11 +201,12 @@ class GameActivity : AppCompatActivity() {
                 val uri = request?.url ?: return false
                 val host = uri.host ?: return false
                 val gameHost = Uri.parse(gameUrl).host
+                val portalHost = Uri.parse(GameCatalog.BASE).host
                 val path = uri.path ?: ""
                 return when {
-                    host == gameHost && host != "aimszone.web.app" -> false
+                    host == gameHost && host != portalHost -> false
                     // Stay inside the games area; never open the main website inside the app.
-                    host == "aimszone.web.app" -> !path.startsWith("/Game")
+                    host == portalHost -> !path.startsWith("/Game")
                     host.endsWith("gamemonetize.com") || host.endsWith("gamedistribution.com") -> false
                     else -> {
                         try {

@@ -2,6 +2,7 @@ package com.aim.games.data
 
 import android.content.Context
 import android.graphics.Color as AColor
+import com.aim.games.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -31,16 +32,33 @@ data class Game(
     val orientation: String,
     val featured: Boolean,
     /** yyyy-MM-dd, used for "Recently added". */
-    val added: String
+    val added: String,
+    val onlineSupported: Boolean = multiplayer,
+    val modes: List<String> = emptyList()
 ) {
+    val supportsOnline: Boolean
+        get() = multiplayer || onlineSupported
+
+    val supportsSolo: Boolean
+        get() = !multiplayer || minPlayers == 1
+
     val playersLabel: String
         get() = if (minPlayers == maxPlayers) "$minPlayers player${if (maxPlayers > 1) "s" else ""}"
         else "$minPlayers\u2013$maxPlayers players"
+
+    val displayModes: List<String>
+        get() = modes.ifEmpty {
+            when {
+                multiplayer -> listOf("Online Multiplayer")
+                onlineSupported -> listOf("VS Computer", "Pass & Play", "Online Multiplayer")
+                else -> listOf("Solo")
+            }
+        }
 }
 
 object GameCatalog {
-    const val BASE = "https://aimszone.web.app"
-    private const val CATALOG_URL = "$BASE/Game/games.json"
+    val BASE: String = BuildConfig.PORTAL_BASE_URL
+    private val CATALOG_URL: String = "$BASE/Game/games.json"
 
     /** Built-in list: the app always works, even offline or before games.json exists. */
     val builtIn: List<Game> = listOf(
@@ -52,19 +70,21 @@ object GameCatalog {
             multiplayer = true, minPlayers = 2, maxPlayers = 4,
             emoji = "\uD83C\uDFB2",
             colorStart = AColor.parseColor("#EF4444"), colorEnd = AColor.parseColor("#F59E0B"),
-            url = "/Game/", tab = "ludo", orientation = "portrait",
-            featured = true, added = "2026-01-01"
+            url = "/Game/games/ludo/", tab = null, orientation = "portrait",
+            featured = true, added = "2026-01-01",
+            modes = listOf("VS Computer", "Pass & Play", "Online Multiplayer")
         ),
         Game(
             id = "tictactoe",
             title = "Neon Tic Tac Toe",
-            tagline = "Online, vs computer or local",
+            tagline = "VS Computer, Pass & Play or Online room",
             category = "Classic",
-            multiplayer = true, minPlayers = 2, maxPlayers = 2,
+            multiplayer = false, minPlayers = 1, maxPlayers = 2,
             emoji = "\u26A1",
             colorStart = AColor.parseColor("#7C3AED"), colorEnd = AColor.parseColor("#06B6D4"),
-            url = "/Game/", tab = "ttt", orientation = "portrait",
-            featured = true, added = "2026-01-02"
+            url = "/Game/games/tictactoe/", tab = null, orientation = "portrait",
+            featured = true, added = "2026-01-02", onlineSupported = true,
+            modes = listOf("VS Computer", "Pass & Play", "Online Multiplayer")
         )
     )
 
@@ -108,6 +128,15 @@ object GameCatalog {
             val url = o.optString("url")
             if (id.isBlank() || url.isBlank()) continue
             val colors = o.optJSONArray("colors")
+            val modesArr = o.optJSONArray("modes")
+            val parsedModes = buildList {
+                if (modesArr != null) {
+                    for (j in 0 until modesArr.length()) {
+                        val m = modesArr.optString(j).trim()
+                        if (m.isNotEmpty()) add(m)
+                    }
+                }
+            }
             out += Game(
                 id = id,
                 title = o.optString("title", id),
@@ -123,7 +152,9 @@ object GameCatalog {
                 tab = o.optString("tab").ifBlank { null },
                 orientation = o.optString("orientation", "portrait"),
                 featured = o.optBoolean("featured", false),
-                added = o.optString("added", "")
+                added = o.optString("added", ""),
+                onlineSupported = o.optBoolean("onlineSupported", o.optBoolean("multiplayer", false)),
+                modes = parsedModes
             )
         }
         return out

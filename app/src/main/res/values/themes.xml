@@ -1,16 +1,16 @@
 <resources>
     <style name="Theme.AimsZone" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#0F172A</item>
-        <item name="colorPrimaryVariant">#020617</item>
+        <item name="colorPrimary">#3B82F6</item>
+        <item name="colorPrimaryVariant">#1D4ED8</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:windowBackground">#0F172A</item>
-        <item name="android:statusBarColor">#0F172A</item>
-        <item name="android:navigationBarColor">#0F172A</item>
+        <item name="android:windowBackground">#0B1120</item>
+        <item name="android:statusBarColor">#0B1120</item>
+        <item name="android:navigationBarColor">#0B1120</item>
     </style>
 
     <!-- Splash screen shown while the app starts -->
     <style name="Theme.AimsZone.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#0F172A</item>
+        <item name="windowSplashScreenBackground">#0B1120</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_padded</item>
         <item name="postSplashScreenTheme">@style/Theme.AimsZone</item>
     </style>

@@ -5,12 +5,12 @@
     android:background="@drawable/bg_update_dialog"
     android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:padding="22dp">
+    android:padding="24dp">
 
     <ImageView
         android:id="@+id/updateLogoImage"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
         android:contentDescription="AIM's Zone Logo"
         android:src="@drawable/ic_launcher" />
 
@@ -18,9 +18,9 @@
         android:id="@+id/updateTitleText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="14dp"
         android:text="Update Required"
-        android:textColor="#D4AF37"
+        android:textColor="#F8FAFC"
         android:textSize="20sp"
         android:textStyle="bold" />
 
@@ -31,20 +31,20 @@
         android:layout_marginTop="8dp"
         android:gravity="center"
         android:lineSpacingExtra="4dp"
-        android:text="অ্যাপটির নতুন ভার্সন এসেছে। ব্যবহার চালিয়ে যেতে এখনই আপডেট করুন।"
-        android:textColor="#F8FAFC"
+        android:text="অ্যাপটির নতুন ভার্সন এসেছে। ব্যবহার চালিয়ে যেতে এখনই আপডেট করুন।"
+        android:textColor="#94A3B8"
         android:textSize="14sp" />
 
     <Button
         android:id="@+id/btnUpdateNow"
         android:layout_width="match_parent"
-        android:layout_height="46dp"
-        android:layout_marginTop="18dp"
-        android:backgroundTint="#D4AF37"
+        android:layout_height="48dp"
+        android:layout_marginTop="20dp"
+        android:backgroundTint="#3B82F6"
         android:text="Update Now"
         android:textAllCaps="false"
-        android:textColor="#0F172A"
-        android:textSize="14sp"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
         android:textStyle="bold" />
 
     <LinearLayout
@@ -61,7 +61,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Downloading... 0%"
-            android:textColor="#D4AF37"
+            android:textColor="#38BDF8"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -69,22 +69,23 @@
             android:id="@+id/updateProgressBar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="10dp"
+            android:layout_height="8dp"
             android:layout_marginTop="8dp"
             android:max="100"
             android:progress="0"
-            android:progressTint="#D4AF37" />
+            android:progressBackgroundTint="#1A2540"
+            android:progressTint="#3B82F6" />
     </LinearLayout>
 
     <Button
         android:id="@+id/btnBrowserDownload"
         android:layout_width="match_parent"
         android:layout_height="44dp"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#1E293B"
+        android:layout_marginTop="10dp"
+        android:backgroundTint="#1A2540"
         android:text="Browser থেকে ডাউনলোড"
         android:textAllCaps="false"
-        android:textColor="#D4AF37"
+        android:textColor="#CBD5E1"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -93,9 +94,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:padding="6dp"
+        android:padding="8dp"
         android:text="Exit App"
-        android:textColor="#94A3B8"
+        android:textColor="#64748B"
         android:textSize="13sp" />
 
 </LinearLayout>
